@@ -1,0 +1,235 @@
+# Plane MCP Configuration for Orchestration System
+# This file configures how the orchestrator integrates with Plane for project management
+
+plane:
+  # Workspace configuration
+  workspace:
+    slug: ${PLANE_WORKSPACE_SLUG}  # Set via environment variable
+    api_key: ${PLANE_API_KEY}      # Set via environment variable
+    api_host: https://api.plane.so # Default Plane API endpoint
+
+  # Project settings
+  project:
+    name: "Code Orchestration Pipeline"
+    description: "Automated code quality management via Claude sub-agents"
+    identifier: "ORCH"
+
+# Issue type mappings
+issue_types:
+  requirement:
+    name: "Requirement"
+    description: "User requirements and feature requests"
+    color: "#4285F4"
+
+  sub_agent_task:
+    name: "Sub-Agent Task"
+    description: "Task assigned to specific sub-agent"
+    color: "#34A853"
+
+  validation_error:
+    name: "Validation Error"
+    description: "Errors found during validation phase"
+    color: "#EA4335"
+
+  conflict:
+    name: "Conflict"
+    description: "Conflicts between sub-agents"
+    color: "#FBBC04"
+
+  improvement:
+    name: "Improvement"
+    description: "Code improvements and optimizations"
+    color: "#9333EA"
+
+# Workflow states
+states:
+  todo:
+    name: "Todo"
+    description: "Not started"
+    color: "#6B7280"
+    group: "backlog"
+
+  analyzing:
+    name: "Analyzing"
+    description: "Claude is analyzing"
+    color: "#3B82F6"
+    group: "unstarted"
+
+  implementing:
+    name: "Implementing"
+    description: "Codex is implementing"
+    color: "#10B981"
+    group: "started"
+
+  validating:
+    name: "Validating"
+    description: "Running validation tests"
+    color: "#F59E0B"
+    group: "started"
+
+  review:
+    name: "Review"
+    description: "Awaiting review"
+    color: "#8B5CF6"
+    group: "started"
+
+  done:
+    name: "Done"
+    description: "Completed"
+    color: "#059669"
+    group: "completed"
+
+  failed:
+    name: "Failed"
+    description: "Failed validation"
+    color: "#DC2626"
+    group: "cancelled"
+
+# Priority mappings (from orchestrator priorities)
+priorities:
+  P1:
+    plane_priority: "urgent"
+    label: "blocking"
+    color: "#DC2626"
+
+  P2:
+    plane_priority: "high"
+    label: "core"
+    color: "#F59E0B"
+
+  P3:
+    plane_priority: "medium"
+    label: "recommended"
+    color: "#3B82F6"
+
+  P4:
+    plane_priority: "low"
+    label: "nice-to-have"
+    color: "#6B7280"
+
+# Sub-agent to label mappings
+agent_labels:
+  architect:
+    name: "architect"
+    description: "Architecture validation"
+    color: "#6366F1"
+
+  type-guardian:
+    name: "type-safety"
+    description: "TypeScript type checking"
+    color: "#3B82F6"
+
+  test-engineer:
+    name: "testing"
+    description: "Test coverage and quality"
+    color: "#10B981"
+
+  security-policy:
+    name: "security"
+    description: "Security and policy compliance"
+    color: "#DC2626"
+
+  db-schema:
+    name: "database"
+    description: "Database and schema review"
+    color: "#F59E0B"
+
+  perf-tuner:
+    name: "performance"
+    description: "Performance optimization"
+    color: "#8B5CF6"
+
+  docs-wiki:
+    name: "documentation"
+    description: "Documentation and wiki"
+    color: "#059669"
+
+  rust-bridge:
+    name: "rust-integration"
+    description: "Rust-TypeScript bridge"
+    color: "#EF4444"
+
+# Automation triggers
+automation:
+  # Auto-transition rules based on events
+  transitions:
+    - trigger: "sub_agent_started"
+      from_state: "todo"
+      to_state: "analyzing"
+
+    - trigger: "implementation_started"
+      from_state: "analyzing"
+      to_state: "implementing"
+
+    - trigger: "validation_started"
+      from_state: "implementing"
+      to_state: "validating"
+
+    - trigger: "validation_passed"
+      from_state: "validating"
+      to_state: "review"
+
+    - trigger: "validation_failed"
+      from_state: "validating"
+      to_state: "failed"
+
+    - trigger: "pr_merged"
+      from_state: "review"
+      to_state: "done"
+
+  # Auto-create issues based on orchestrator events
+  issue_creation:
+    - event: "validation_error"
+      issue_type: "validation_error"
+      auto_assign: true
+      priority_from: "severity"
+
+    - event: "sub_agent_conflict"
+      issue_type: "conflict"
+      auto_assign: false
+      priority: "high"
+
+    - event: "coverage_below_threshold"
+      issue_type: "improvement"
+      auto_assign: true
+      priority: "medium"
+
+# Integration settings
+integrations:
+  github:
+    enabled: true
+    link_commits: true
+    link_prs: true
+    auto_close_on_merge: true
+
+  slack:
+    enabled: false
+    webhook_url: ${SLACK_WEBHOOK_URL}
+    notify_on: ["validation_failed", "conflict_detected"]
+
+# Cycle management
+cycles:
+  duration_days: 14
+  auto_create: true
+  naming_pattern: "Sprint {number}"
+  start_day: "monday"
+
+# Reporting
+reports:
+  daily_summary:
+    enabled: true
+    time: "09:00"
+    include:
+      - "issues_created"
+      - "issues_closed"
+      - "validation_failures"
+      - "sub_agent_performance"
+
+  weekly_metrics:
+    enabled: true
+    day: "friday"
+    include:
+      - "cycle_progress"
+      - "agent_efficiency"
+      - "error_trends"
+      - "improvement_suggestions"

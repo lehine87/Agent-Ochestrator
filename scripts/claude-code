@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+const fs = require('fs');
+const path = require('path');
+
+const statePath = path.join('/tmp', 'mock-claude-state.json');
+let state = { counter: 0 };
+try {
+  state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+} catch (err) {
+  state = { counter: 0 };
+}
+
+const now = new Date().toISOString();
+const order = state.counter % 2 === 0 ? 'type_guardian' : 'security';
+state.counter += 1;
+fs.writeFileSync(statePath, JSON.stringify(state));
+
+let response;
+if (order === 'type_guardian') {
+  response = {
+    agent: 'type_guardian',
+    status: 'completed',
+    summary: [
+      'Auth 서비스에서 any 사용 2건을 발견했습니다.',
+      '학생 상담 API 타입 선언이 누락돼 있습니다.'
+    ],
+    findings: [
+      {
+        type: 'tsc_failure',
+        severity: 'P1',
+        location: 'src/services/auth.ts:42:12',
+        description: "Type 'string' is not assignable to type 'UserId'",
+        impact: '잘못된 타입으로 인해 런타임 오류 발생 가능',
+        references: ['.orchestrator/logs/sample_typecheck.log']
+      }
+    ],
+    artifacts: {
+      patch_path: 'outbox/ACCOS-001_type_guardian.patch',
+      log_paths: ['.orchestrator/logs/sample_typecheck.log']
+    },
+    change_requests: [
+      {
+        id: 'CR-TYPE-001',
+        title: 'Auth 서비스 타입 보강',
+        files: ['src/services/auth.ts'],
+        description: 'UserId 타입을 도입하고 any 사용을 제거합니다.',
+        acceptance_criteria: ['pnpm typecheck 0 오류', 'any 사용 0건'],
+        priority: 'P1',
+        handoff_to: 'codex-cli',
+        metrics_update: ['.orchestrator/metrics.json::gates'],
+        requires_human: false
+      }
+    ],
+    follow_up: ['spec-agent와 REST 응답 스키마 동기화'],
+    metrics_update: ['.orchestrator/metrics.json::type_coverage'],
+    role_specific: {
+      type_guardian: {
+        type_errors: [
+          {
+            category: 'missing_types',
+            location: 'src/services/auth.ts:42:12',
+            error_code: 'TS2345',
+            current_code: 'getUserById(id)',
+            suggested_fix: 'getUserById(UserId.parse(id))'
+          }
+        ],
+        any_usage: [
+          {
+            location: 'src/services/auth.ts:18',
+            context: 'let session: any = cache.get("session");',
+            suggested_type: 'Session | null'
+          }
+        ],
+        coverage: {
+          untyped_functions: 2,
+          total_any: 2
+        }
+      }
+    },
+    notes: ['types/shared.ts에 UserId 타입 정의 필요'],
+    references: ['Docs/Specs/agent_output_spec.md'],
+    timestamp: now
+  };
+} else {
+  response = {
+    agent: 'security',
+    status: 'completed',
+    summary: [
+      '관리자 API 권한 검증 누락 1건 발견',
+      '하드코딩된 DB 비밀번호 노출 발견'
+    ],
+    findings: [
+      {
+        type: 'auth_bypass',
+        severity: 'P1',
+        location: 'src/routes/admin.ts:12',
+        description: 'requireRole 미들웨어가 적용되어 있지 않습니다.',
+        impact: '권한 없는 사용자가 관리자 기능을 호출할 수 있습니다.',
+        references: ['Docs/Specs/subagents_spec.md#security']
+      }
+    ],
+    artifacts: {
+      patch_path: 'outbox/ACCOS-001_security.patch',
+      log_paths: ['.orchestrator/logs/sample_security.log']
+    },
+    change_requests: [
+      {
+        id: 'CR-SEC-001',
+        title: '관리자 API 권한 검증 추가',
+        files: ['src/routes/admin.ts', 'src/middleware/requireRole.ts'],
+        description: '모든 관리자 엔드포인트에 requireRole("ADMIN") 미들웨어를 적용합니다.',
+        acceptance_criteria: ['권한 없는 요청 403 반환', 'Semgrep rbac 규칙 통과'],
+        priority: 'P1',
+        handoff_to: 'sec-agent',
+        metrics_update: ['.orchestrator/metrics.json::gates'],
+        requires_human: false
+      }
+    ],
+    follow_up: ['DocsAgent가 RBAC 변경사항 문서화'],
+    metrics_update: ['.orchestrator/metrics.json::gates'],
+    role_specific: {
+      security: {
+        rbac_issues: [
+          {
+            endpoint: '/api/admin/users',
+            issue: "Missing requireRole('ADMIN')",
+            severity: 'P1'
+          }
+        ],
+        secret_exposures: [
+          {
+            file: 'packages/config/db.ts',
+            variable: 'DB_PASSWORD',
+            remediation: 'process.env.DB_PASSWORD 사용'
+          }
+        ],
+        recommended_rulesets: ['semgrep.yml#academy-security', 'git-secrets']
+      }
+    },
+    notes: ['Supabase Row Level Security 확인 필요'],
+    references: ['Docs/Specs/agent_output_spec.md'],
+    timestamp: now
+  };
+}
+
+const output = JSON.stringify(response, null, 2) + '\n';
+fs.appendFileSync(path.join('/tmp', 'mock-claude.log'), output);
+process.stdout.write(output);

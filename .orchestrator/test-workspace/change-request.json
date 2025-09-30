@@ -1,0 +1,13 @@
+{
+  "id": "CR-TEST-001",
+  "title": "Fix type annotations in Calculator",
+  "files": [
+    "buggy-code.ts"
+  ],
+  "description": "Add proper type annotations to add() method parameters and change divide() return type from any to number",
+  "acceptance_criteria": [
+    "add() method has explicit parameter types",
+    "divide() return type is number, not any",
+    "No any types in the file"
+  ]
+}

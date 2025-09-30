@@ -1,0 +1,45 @@
+{
+  "agent": "type-guardian",
+  "status": "completed",
+  "timestamp": "2025-09-29T05:20:31.964Z",
+  "summary": [
+    "Auth 서비스에서 any 사용 2건을 발견했습니다.",
+    "학생 상담 API 타입 선언이 누락돼 있습니다."
+  ],
+  "findings": [
+    {
+      "type": "tsc_failure",
+      "severity": "high",
+      "location": "src/services/auth.ts:42:12",
+      "description": "Type 'string' is not assignable to type 'UserId'",
+      "impact": "잘못된 타입으로 인해 런타임 오류 발생 가능"
+    }
+  ],
+  "change_requests": [
+    {
+      "id": "CR-TYPE-001",
+      "title": "Auth 서비스 타입 보강",
+      "owner": "type-guardian",
+      "priority": "P1",
+      "files": [
+        "src/services/auth.ts"
+      ],
+      "description": "UserId 타입을 도입하고 any 사용을 제거합니다.",
+      "implementation_steps": [
+        "types/shared.ts에 UserId 타입 정의",
+        "auth 서비스에서 문자열 ID를 UserId로 변환",
+        "관련 테스트 보강"
+      ],
+      "acceptance_criteria": [
+        "pnpm typecheck 0 오류",
+        "any 사용 0건"
+      ],
+      "estimated_effort": "1h",
+      "risk": "low"
+    }
+  ],
+  "metrics": {
+    "total_any": 2,
+    "untyped_functions": 2
+  }
+}

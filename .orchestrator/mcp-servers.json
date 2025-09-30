@@ -1,0 +1,79 @@
+{
+  "mcpServers": {
+    "plane": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/makeplane/plane-mcp-server",
+        "plane-mcp-server",
+        "start"
+      ],
+      "env": {
+        "PLANE_API_KEY": "${PLANE_API_KEY}",
+        "PLANE_WORKSPACE_SLUG": "${PLANE_WORKSPACE_SLUG}",
+        "PLANE_API_HOST_URL": "https://api.plane.so"
+      },
+      "settings": {
+        "maxRetries": 3,
+        "timeout": 30000,
+        "autoReconnect": true
+      }
+    },
+    "github-graphql": {
+      "command": "node",
+      "args": [
+        "./node_modules/github-graphql-mcp-server/dist/index.js"
+      ],
+      "env": {
+        "GITHUB_TOKEN": "${GITHUB_TOKEN}",
+        "GITHUB_OWNER": "${GITHUB_OWNER}",
+        "GITHUB_REPO": "${GITHUB_REPO}"
+      },
+      "settings": {
+        "rateLimit": {
+          "maxRequests": 5000,
+          "windowMs": 3600000
+        },
+        "cache": {
+          "enabled": true,
+          "ttl": 300000
+        }
+      }
+    },
+    "serena": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/oraios/serena",
+        "serena",
+        "start-mcp-server",
+        "--context",
+        "codex",
+        "--project",
+        "${PWD}"
+      ],
+      "settings": {
+        "indexing": {
+          "excludePaths": [
+            "node_modules",
+            ".git",
+            "dist",
+            "build",
+            ".orchestrator/logs"
+          ],
+          "autoIndex": true,
+          "incrementalIndex": true
+        }
+      }
+    }
+  },
+  "orchestrator": {
+    "primaryMCP": "plane",
+    "syncInterval": 30000,
+    "enabledIntegrations": [
+      "plane",
+      "github-graphql",
+      "serena"
+    ]
+  }
+}

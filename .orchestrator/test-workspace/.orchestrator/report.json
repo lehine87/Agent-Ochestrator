@@ -1,0 +1,84 @@
+{
+  "summary": {
+    "total_findings": 2,
+    "critical_issues": 2,
+    "agents_executed": [
+      "type-guardian",
+      "security"
+    ],
+    "conflicts_resolved": 0,
+    "priority_breakdown": {
+      "P1": 2,
+      "P2": 0,
+      "P3": 0
+    }
+  },
+  "sub_agent_results": {
+    "type-guardian": {
+      "status": "completed",
+      "findings_count": 1,
+      "critical_issues": 1
+    },
+    "security": {
+      "status": "completed",
+      "findings_count": 1,
+      "critical_issues": 1
+    }
+  },
+  "conflicts": [],
+  "final_change_requests": [
+    {
+      "id": "CR-TYPE-001",
+      "title": "Auth 서비스 타입 보강",
+      "owner": "type-guardian",
+      "priority": "P1",
+      "files": [
+        "src/services/auth.ts"
+      ],
+      "description": "UserId 타입을 도입하고 any 사용을 제거합니다.",
+      "implementation_steps": [
+        "types/shared.ts에 UserId 타입 정의",
+        "auth 서비스에서 문자열 ID를 UserId로 변환",
+        "관련 테스트 보강"
+      ],
+      "acceptance_criteria": [
+        "pnpm typecheck 0 오류",
+        "any 사용 0건"
+      ],
+      "estimated_effort": "1h",
+      "risk": "low"
+    },
+    {
+      "id": "CR-SEC-001",
+      "title": "관리자 API 권한 검증 추가",
+      "owner": "security",
+      "priority": "P1",
+      "files": [
+        "src/routes/admin.ts",
+        "src/middleware/requireRole.ts"
+      ],
+      "description": "모든 관리자 엔드포인트에 requireRole(\"ADMIN\") 미들웨어를 적용합니다.",
+      "implementation_steps": [
+        "공통 requireRole 미들웨어 작성",
+        "모든 관리자 라우트에 미들웨어 적용",
+        "권한 관련 테스트 추가"
+      ],
+      "acceptance_criteria": [
+        "권한 없는 요청 403 반환",
+        "Semgrep rbac 규칙 통과"
+      ],
+      "estimated_effort": "1.5h",
+      "risk": "medium"
+    }
+  ],
+  "metrics": {
+    "estimated_total_effort": "6h 0m",
+    "risk_assessment": "medium",
+    "blocking_issues": 2
+  },
+  "next_steps": [
+    "Implement 2 P1 (blocking) change requests",
+    "Run validation suite (tsc, eslint, tests)",
+    "Generate final metrics report"
+  ]
+}

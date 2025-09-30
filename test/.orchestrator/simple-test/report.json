@@ -1,0 +1,41 @@
+{
+  "summary": {
+    "total_findings": 0,
+    "critical_issues": 0,
+    "agents_executed": [
+      "type-guardian"
+    ],
+    "conflicts_resolved": 0,
+    "priority_breakdown": {
+      "P1": 0,
+      "P2": 0,
+      "P3": 0
+    }
+  },
+  "sub_agent_results": {
+    "type-guardian": {
+      "status": "failed",
+      "findings_count": 0,
+      "critical_issues": 0
+    }
+  },
+  "conflicts": [],
+  "final_change_requests": [],
+  "metrics": {
+    "estimated_total_effort": "Unknown",
+    "risk_assessment": "low",
+    "blocking_issues": 0,
+    "hybrid_execution": {
+      "claude_agents": 1,
+      "claude_success": 0,
+      "codex_agents": 0,
+      "codex_success": 0,
+      "fallback_used": 0,
+      "execution_mode": "hybrid"
+    }
+  },
+  "next_steps": [
+    "Run validation suite (tsc, eslint, tests)",
+    "Generate final metrics report"
+  ]
+}

@@ -1,0 +1,44 @@
+diff --git a/multi-test.ts b/multi-test.ts
+--- a/multi-test.ts
++++ b/multi-test.ts
+@@
+ export interface IdentifiableUser {
+   id: number;
+ }
+ 
+ export class UserService<TUser extends IdentifiableUser> {
+-  private users: TUser[] = [];
+-
+-  addUser(user: TUser): TUser {
+-    this.users.push(user);
+-    return user;
+-  }
+-
+-  getUser(id: number): TUser | undefined {
+-    return this.users.find(user => user.id === id);
+-  }
++  private readonly users: TUser[] = [];
++  // Cache first occurrence per id to avoid repeated scans while preserving behaviour
++  private readonly userLookup = new Map<number, TUser>();
++
++  addUser(user: TUser): TUser {
++    this.users.push(user);
++    if (!this.userLookup.has(user.id)) {
++      this.userLookup.set(user.id, user);
++    }
++    return user;
++  }
++
++  getUser(id: number): TUser | undefined {
++    const memoized = this.userLookup.get(id);
++    if (memoized !== undefined) {
++      return memoized;
++    }
++
++    const found = this.users.find(user => user.id === id);
++    if (found !== undefined) {
++      this.userLookup.set(id, found);
++    }
++    return found;
++  }
+ }

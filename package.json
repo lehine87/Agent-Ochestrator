@@ -1,0 +1,28 @@
+{
+  "name": "orchestrator",
+  "version": "0.1.0",
+  "description": "Multi-agent orchestration system for Claude Code",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run test:types && npm run test:owner && npm run test:orchestrator",
+    "test:text": "ts-node test/text-utils-test.ts",
+    "test:types": "ts-node test/agent-types-validation-test.ts",
+    "test:owner": "ts-node test/owner-serialization-test.ts",
+    "test:orchestrator": "ts-node test/master-orchestrator-test.ts",
+    "test:claude": "node test/claude-cli-test.js",
+    "test:codex": "node test/codex-integration-test.js",
+    "lint": "eslint src/**/*.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": ["claude", "orchestration", "code-review", "multi-agent"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0",
+    "ts-node": "^10.9.0"
+  },
+  "dependencies": {}
+}

@@ -1,0 +1,498 @@
+{
+  "version": "1.0.0",
+  "description": "Automation rules for Plane-GitHub-Orchestrator integration",
+
+  "triggers": {
+    "git_events": {
+      "push": {
+        "description": "Triggered when code is pushed to repository",
+        "conditions": [
+          {
+            "branch": ["main", "develop", "feature/*"],
+            "files_changed": ["src/**", "tests/**"]
+          }
+        ],
+        "actions": [
+          {
+            "type": "plane_update",
+            "update_issues_with_commit_refs": true,
+            "transition_state": "implementing"
+          },
+          {
+            "type": "trigger_validation",
+            "delay_seconds": 30
+          }
+        ]
+      },
+
+      "pr_opened": {
+        "description": "Triggered when pull request is opened",
+        "actions": [
+          {
+            "type": "plane_update",
+            "transition_state": "review",
+            "add_label": "pr-open"
+          },
+          {
+            "type": "run_sub_agents",
+            "agents": ["type-guardian", "test-engineer"],
+            "async": true
+          }
+        ]
+      },
+
+      "pr_merged": {
+        "description": "Triggered when pull request is merged",
+        "actions": [
+          {
+            "type": "plane_update",
+            "transition_state": "done",
+            "close_linked_issues": true
+          },
+          {
+            "type": "trigger_validation",
+            "full_suite": true
+          },
+          {
+            "type": "generate_report",
+            "include_metrics": true
+          }
+        ]
+      },
+
+      "pr_review_requested": {
+        "description": "Triggered when review is requested on PR",
+        "actions": [
+          {
+            "type": "plane_create_task",
+            "title": "Review required for PR",
+            "assign_to_reviewer": true,
+            "priority": "high"
+          }
+        ]
+      }
+    },
+
+    "orchestrator_events": {
+      "validation_failed": {
+        "description": "Triggered when validation fails",
+        "actions": [
+          {
+            "type": "plane_create_issue",
+            "issue_type": "validation_error",
+            "auto_assign": true,
+            "priority_from": "severity"
+          },
+          {
+            "type": "run_sub_agents",
+            "agents": ["${failed_validation_type}_agent"],
+            "with_context": true
+          },
+          {
+            "type": "notify",
+            "channels": ["slack", "email"],
+            "template": "validation_failure"
+          }
+        ]
+      },
+
+      "sub_agent_conflict": {
+        "description": "Triggered when sub-agents have conflicting recommendations",
+        "actions": [
+          {
+            "type": "plane_create_issue",
+            "issue_type": "conflict",
+            "priority": "high",
+            "add_labels": ["needs-resolution", "${conflicting_agents}"]
+          },
+          {
+            "type": "apply_conflict_resolution",
+            "strategy": "priority_based",
+            "escalate_if_unresolved": true
+          }
+        ]
+      },
+
+      "coverage_below_threshold": {
+        "description": "Triggered when test coverage drops below threshold",
+        "conditions": [
+          {
+            "coverage_type": "global",
+            "threshold": 70,
+            "operator": "less_than"
+          }
+        ],
+        "actions": [
+          {
+            "type": "plane_create_issue",
+            "issue_type": "improvement",
+            "title": "Test coverage below threshold: ${coverage}%",
+            "priority": "medium",
+            "assign_to": "test-engineer"
+          },
+          {
+            "type": "block_merge",
+            "until_resolved": true
+          }
+        ]
+      },
+
+      "type_errors_detected": {
+        "description": "Triggered when TypeScript compilation has errors",
+        "actions": [
+          {
+            "type": "plane_create_issues",
+            "issue_type": "validation_error",
+            "one_per_error": true,
+            "max_issues": 10,
+            "priority": "high",
+            "assign_to": "type-guardian"
+          },
+          {
+            "type": "run_sub_agent",
+            "agent": "type-guardian",
+            "with_error_context": true
+          }
+        ]
+      },
+
+      "security_vulnerability": {
+        "description": "Triggered when security vulnerability is detected",
+        "actions": [
+          {
+            "type": "plane_create_issue",
+            "issue_type": "validation_error",
+            "priority": "urgent",
+            "labels": ["security", "vulnerability"],
+            "assign_to": "security-policy"
+          },
+          {
+            "type": "block_deployment",
+            "reason": "Security vulnerability detected"
+          },
+          {
+            "type": "notify",
+            "channels": ["slack", "email"],
+            "template": "security_alert",
+            "recipients": ["security-team"]
+          }
+        ]
+      },
+
+      "all_validations_passed": {
+        "description": "Triggered when all validations pass successfully",
+        "actions": [
+          {
+            "type": "plane_update",
+            "close_validation_issues": true,
+            "add_label": "validated"
+          },
+          {
+            "type": "auto_merge_pr",
+            "if_approved": true,
+            "strategy": "squash"
+          },
+          {
+            "type": "generate_report",
+            "type": "success",
+            "include_metrics": true
+          }
+        ]
+      }
+    },
+
+    "plane_events": {
+      "issue_created": {
+        "description": "Triggered when new issue is created in Plane",
+        "conditions": [
+          {
+            "issue_type": ["requirement", "improvement"],
+            "has_label": "auto-implement"
+          }
+        ],
+        "actions": [
+          {
+            "type": "run_orchestrator",
+            "mode": "full",
+            "create_branch": true,
+            "branch_name": "feature/ORCH-${issue_id}"
+          }
+        ]
+      },
+
+      "sprint_started": {
+        "description": "Triggered when new sprint/cycle starts",
+        "actions": [
+          {
+            "type": "prioritize_backlog",
+            "strategy": "value_vs_effort",
+            "max_capacity": 100
+          },
+          {
+            "type": "assign_to_agents",
+            "based_on": "expertise"
+          },
+          {
+            "type": "generate_sprint_plan",
+            "send_to": ["team", "stakeholders"]
+          }
+        ]
+      },
+
+      "sprint_ended": {
+        "description": "Triggered when sprint/cycle ends",
+        "actions": [
+          {
+            "type": "generate_sprint_report",
+            "include": ["velocity", "burndown", "agent_performance"]
+          },
+          {
+            "type": "move_incomplete_issues",
+            "to_next_sprint": true,
+            "reprioritize": true
+          },
+          {
+            "type": "calculate_metrics",
+            "save_to": "metrics.json"
+          }
+        ]
+      }
+    },
+
+    "scheduled": {
+      "daily_standup": {
+        "description": "Daily progress check",
+        "schedule": "0 9 * * 1-5",
+        "actions": [
+          {
+            "type": "generate_standup_report",
+            "include": ["in_progress", "blocked", "completed_yesterday"]
+          },
+          {
+            "type": "check_stale_issues",
+            "threshold_days": 7,
+            "add_label": "needs-attention"
+          }
+        ]
+      },
+
+      "weekly_metrics": {
+        "description": "Weekly metrics calculation",
+        "schedule": "0 10 * * 5",
+        "actions": [
+          {
+            "type": "calculate_agent_metrics",
+            "metrics": ["accuracy", "speed", "conflict_rate"]
+          },
+          {
+            "type": "generate_trend_analysis",
+            "compare_to_previous": 4
+          },
+          {
+            "type": "optimize_agent_weights",
+            "based_on": "performance"
+          }
+        ]
+      },
+
+      "monthly_cleanup": {
+        "description": "Monthly maintenance tasks",
+        "schedule": "0 0 1 * *",
+        "actions": [
+          {
+            "type": "archive_old_issues",
+            "older_than_days": 90
+          },
+          {
+            "type": "cleanup_artifacts",
+            "keep_recent": 30
+          },
+          {
+            "type": "generate_monthly_report",
+            "send_to": ["management"]
+          }
+        ]
+      }
+    }
+  },
+
+  "rules": {
+    "priority_escalation": {
+      "description": "Automatically escalate priority based on conditions",
+      "conditions": [
+        {
+          "if": "issue_age_days > 14 AND state != 'done'",
+          "then": "increase_priority"
+        },
+        {
+          "if": "blocking_issues_count > 3",
+          "then": "set_priority('urgent')"
+        },
+        {
+          "if": "validation_failures > 5",
+          "then": "escalate_to_human"
+        }
+      ]
+    },
+
+    "auto_assignment": {
+      "description": "Automatically assign issues to appropriate agents",
+      "mappings": {
+        "type_error": "type-guardian",
+        "test_failure": "test-engineer",
+        "security_issue": "security-policy",
+        "performance_issue": "perf-tuner",
+        "database_issue": "db-schema",
+        "documentation": "docs-wiki",
+        "rust_related": "rust-bridge",
+        "architecture": "architect"
+      }
+    },
+
+    "merge_conditions": {
+      "description": "Conditions required before allowing merge",
+      "require_all": [
+        "all_checks_passed",
+        "coverage_above_threshold",
+        "no_type_errors",
+        "no_security_issues",
+        "approved_by_reviewer"
+      ],
+      "optional": [
+        "performance_benchmark_passed",
+        "documentation_updated"
+      ]
+    },
+
+    "notification_rules": {
+      "urgent_issues": {
+        "channels": ["slack", "email"],
+        "recipients": ["lead", "on-call"],
+        "template": "urgent_notification"
+      },
+      "validation_failures": {
+        "channels": ["slack"],
+        "recipients": ["author", "reviewers"],
+        "template": "validation_failure"
+      },
+      "sprint_updates": {
+        "channels": ["email"],
+        "recipients": ["team", "stakeholders"],
+        "template": "sprint_update"
+      }
+    }
+  },
+
+  "workflows": {
+    "standard_development": {
+      "description": "Standard development workflow",
+      "steps": [
+        {
+          "name": "requirement_analysis",
+          "agent": "architect",
+          "output": "design_doc"
+        },
+        {
+          "name": "implementation",
+          "agent": "codex",
+          "input": "design_doc",
+          "output": "code_changes"
+        },
+        {
+          "name": "validation",
+          "agents": ["type-guardian", "test-engineer", "security-policy"],
+          "parallel": true,
+          "output": "validation_results"
+        },
+        {
+          "name": "refinement",
+          "agent": "codex",
+          "input": "validation_results",
+          "output": "refined_code",
+          "max_iterations": 3
+        },
+        {
+          "name": "final_review",
+          "agent": "master",
+          "input": "all_results",
+          "output": "final_approval"
+        }
+      ]
+    },
+
+    "hotfix": {
+      "description": "Emergency hotfix workflow",
+      "steps": [
+        {
+          "name": "quick_fix",
+          "agent": "codex",
+          "priority": "urgent"
+        },
+        {
+          "name": "minimal_validation",
+          "agents": ["type-guardian", "security-policy"],
+          "parallel": true
+        },
+        {
+          "name": "deploy",
+          "requires_approval": true
+        }
+      ]
+    },
+
+    "refactoring": {
+      "description": "Code refactoring workflow",
+      "steps": [
+        {
+          "name": "analysis",
+          "agents": ["architect", "perf-tuner"],
+          "output": "refactoring_plan"
+        },
+        {
+          "name": "incremental_refactor",
+          "agent": "codex",
+          "strategy": "small_commits"
+        },
+        {
+          "name": "regression_testing",
+          "agent": "test-engineer",
+          "full_suite": true
+        }
+      ]
+    }
+  },
+
+  "integrations": {
+    "plane": {
+      "enabled": true,
+      "sync_interval": 30000,
+      "batch_operations": true,
+      "max_batch_size": 50
+    },
+    "github": {
+      "enabled": true,
+      "webhooks": false,
+      "polling": true,
+      "poll_interval": 30000
+    },
+    "slack": {
+      "enabled": false,
+      "webhook_url": "${SLACK_WEBHOOK_URL}",
+      "channels": {
+        "general": "#orchestrator-general",
+        "alerts": "#orchestrator-alerts",
+        "metrics": "#orchestrator-metrics"
+      }
+    }
+  },
+
+  "settings": {
+    "max_concurrent_agents": 5,
+    "max_refinement_iterations": 3,
+    "cache_ttl_seconds": 3600,
+    "artifact_retention_days": 30,
+    "enable_auto_merge": false,
+    "enable_auto_deploy": false,
+    "dry_run_mode": false
+  }
+}
